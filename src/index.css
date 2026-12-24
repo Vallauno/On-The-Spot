@@ -7,9 +7,12 @@
   --text: #111827;
   --text-muted: #6b7280;
   --border: #e5e7eb;
+
+  /* Colori dinamici campionato (default: CIAR rosso) */
   --accent: #e11d48;
   --accent-dark: #be123c;
   --accent-soft: #fff1f2;
+
   --success-bg: #dcfce7;
   --success-text: #166534;
   --success-border: #bbf7d0;
@@ -24,6 +27,25 @@
   --radius-sm: 8px;
   --shadow: 0 1px 3px rgba(17, 24, 39, 0.08), 0 1px 2px rgba(17, 24, 39, 0.04);
   --sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* Temi ufficiali campionati */
+[data-champ="wrc"] {
+  --accent: #ea580c;
+  --accent-dark: #c2410c;
+  --accent-soft: #fff7ed;
+}
+
+[data-champ="erc"] {
+  --accent: #0284c7;
+  --accent-dark: #0369a1;
+  --accent-soft: #f0f9ff;
+}
+
+[data-champ="ciar"] {
+  --accent: #e11d48;
+  --accent-dark: #be123c;
+  --accent-soft: #fff1f2;
 }
 
 * {
@@ -47,6 +69,10 @@ body {
   border: none;
 }
 
+.app-wrapper {
+  min-height: 100svh;
+}
+
 .app-shell {
   max-width: 920px;
   margin: 0 auto;
@@ -60,6 +86,7 @@ body {
   border-bottom: 4px solid var(--accent);
   padding: 16px 0;
   margin-bottom: 20px;
+  transition: border-color 0.2s ease;
 }
 
 .app-header-inner {
@@ -83,6 +110,7 @@ body {
 
 .brand-title span {
   color: var(--accent);
+  transition: color 0.2s ease;
 }
 
 .brand-sub {
@@ -120,6 +148,11 @@ body {
   margin-top: 16px;
 }
 
+.card-champ {
+  border-left: 4px solid var(--accent);
+  transition: border-color 0.2s ease;
+}
+
 .card-title {
   margin: 0 0 6px;
   font-size: 18px;
@@ -142,25 +175,44 @@ body {
 }
 
 .champ-tab {
-  padding: 10px 16px;
+  padding: 10px 18px;
   border-radius: 999px;
-  border: 1px solid var(--border);
+  border: 2px solid var(--border);
   background: var(--surface);
   color: var(--text);
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  transition: all 0.15s ease;
 }
 
 .champ-tab:hover {
-  border-color: var(--accent);
+  border-color: var(--tab-color, var(--accent));
+  color: var(--tab-color, var(--accent));
 }
 
 .champ-tab.active {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--tab-color, var(--accent));
+  border-color: var(--tab-color, var(--accent));
   color: #ffffff;
+}
+
+/* Meta pills inside championship card */
+.champ-meta {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+}
+
+.meta-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  border: 1px solid rgba(17, 24, 39, 0.06);
 }
 
 /* Buttons */
@@ -243,7 +295,7 @@ body {
 
 .input:focus,
 .select:focus {
-  outline: 2px solid rgba(225, 29, 72, 0.25);
+  outline: 2px solid color-mix(in srgb, var(--accent) 25%, transparent);
   border-color: var(--accent);
 }
 
@@ -286,6 +338,7 @@ body {
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 .badge-open {
@@ -298,13 +351,29 @@ body {
   color: var(--error-text);
 }
 
+.badge-live {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border: 1px solid var(--warn-border);
+}
+
+.badge-done {
+  background: #e5e7eb;
+  color: #4b5563;
+}
+
+.badge-upcoming {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
 .badge-reserve {
   background: var(--warn-bg);
   color: var(--warn-text);
   margin-left: 6px;
 }
 
-/* Rally list */
+/* Rally calendar list */
 .rally-list {
   list-style: none;
   margin: 0;
@@ -314,12 +383,69 @@ body {
 }
 
 .rally-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
-  background: var(--surface-muted);
   border: 1px solid var(--border);
+  background: var(--surface);
   font-size: 14px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.rally-item.is-completed {
+  background: #f9fafb;
+  color: #6b7280;
+}
+
+.rally-item.is-live {
+  background: #fffbeb;
+  border-color: #f59e0b;
+}
+
+.rally-item.is-upcoming {
+  background: #ffffff;
+  border-left: 3px solid var(--accent);
+}
+
+.rally-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rally-link {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  word-break: break-word;
+}
+
+.rally-link:hover {
+  color: var(--accent-dark);
+  text-decoration: underline;
+}
+
+.rally-date {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.rally-meta-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.rally-ext-hint {
+  font-size: 11px;
+  color: var(--accent-dark);
   font-weight: 600;
+  text-decoration: none;
 }
 
 /* Tables */
@@ -404,6 +530,17 @@ body {
   .champ-tab {
     padding: 8px 14px;
     font-size: 13px;
+  }
+
+  .rally-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .rally-meta-right {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .leaderboard-table th,
