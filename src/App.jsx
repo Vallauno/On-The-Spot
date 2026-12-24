@@ -6,6 +6,55 @@ import Leaderboard from './Leaderboard'
 
 const ENABLE_ADS = false
 
+const CHAMP_COLORS = {
+  wrc: '#ea580c',  // Arancione WRC
+  erc: '#0284c7',  // Azzurro ERC
+  ciar: '#e11d48', // Rosso CIAR
+}
+
+function getChampKey(champ) {
+  const id = String(champ?.id || '').toLowerCase()
+  const name = String(champ?.name || '').toLowerCase()
+  if (id.includes('wrc') || name.includes('wrc')) return 'wrc'
+  if (id.includes('erc') || name.includes('erc')) return 'erc'
+  if (id.includes('ciar') || name.includes('ciar')) return 'ciar'
+  return 'ciar'
+}
+
+function getRallyPhase(rally) {
+  if (rally?.status === 'completed') return 'completed'
+  if (rally?.status === 'live' || rally?.status === 'in_progress') return 'live'
+
+  const now = Date.now()
+  if (rally?.lock_at) {
+    const lockTs = new Date(rally.lock_at).getTime()
+    if (!Number.isNaN(lockTs) && now >= lockTs) {
+      return 'live'
+    }
+  }
+  return 'upcoming'
+}
+
+function buildEwrcLink(rally, phase) {
+  const raw = rally?.external_url || rally?.ewrc_url || rally?.url || ''
+  if (!raw) return null
+  const base = raw.replace(/\/+$/, '').replace(/\/(final-results|stage-times|results)$/i, '')
+  if (phase === 'completed') return `${base}/final-results`
+  if (phase === 'live') return `${base}/stage-times`
+  return base
+}
+
+function formatRallyDate(dateStr) {
+  if (!dateStr) return 'Data da definire'
+  const d = new Date(dateStr)
+  if (Number.isNaN(d.getTime())) return dateStr
+  return d.toLocaleDateString('it-IT', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
 function AdSlot({ label = 'Spazio banner' }) {
   if (!ENABLE_ADS) return null
   return (
@@ -60,10 +109,17 @@ export default function App() {
     [championships, selectedChampId]
   )
 
+  const champKey = getChampKey(selectedChampionship)
+
   const activeRally = useMemo(() => {
     if (!rallies.length) return null
     return rallies.find((r) => r.status !== 'completed') || rallies[0]
   }, [rallies])
+
+  const completedCount = useMemo(
+    () => rallies.filter((r) => getRallyPhase(r) === 'completed').length,
+    [rallies]
+  )
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -339,7 +395,7 @@ export default function App() {
   const showAuthSection = !session || authMode === 'reset'
 
   return (
-    <>
+    <div className="app-wrapper" data-champ={champKey}>
       <header className="app-header">
         <div className="app-header-inner">
           <div>
@@ -603,11 +659,13 @@ export default function App() {
         <nav className="champ-nav">
           {championships.map((c) => {
             const isActive = c.id === selectedChampId
+            const key = getChampKey(c)
             return (
               <button
                 key={c.id}
                 onClick={() => setSelectedChampId(c.id)}
                 className={`champ-tab ${isActive ? 'active' : ''}`}
+                style={{ '--tab-color': CHAMP_COLORS[key] }}
               >
                 {c.name}
               </button>
@@ -615,17 +673,33 @@ export default function App() {
           })}
         </nav>
 
-        <section className="card">
+        <section className="card card-champ">
           {selectedChampionship ? (
             <>
               <h2 className="card-title">
                 {selectedChampionship.name} — Stagione {selectedChampionship.season_year}
               </h2>
-              <p className="card-subtitle">
-                Scarti a fine stagione: <strong>{selectedChampionship.drop_worst_count}</strong>
-              </p>
 
-              <h3 style={{ margin: '0 0 10px', fontSize: 15 }}>Rally del campionato</h3>
+              <div className="champ-meta">
+                <span className="meta-pill">
+                  Scarti fine stagione: {selectedChampionship.drop_worst_count}
+                </span>
+                <span className="meta-pill">
+                  Gare disputate: {completedCount}/{rallies.length}
+                </span>
+                {activeRally?.lock_at && (
+                  <span className="meta-pill">
+                    Prossimo lock: {new Date(activeRally.lock_at).toLocaleString('it-IT', {
+                      day: '2-digit',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                )}
+              </div>
+
+              <h3 style={{ margin: '0 0 10px', fontSize: 15 }}>Calendario rally</h3>
               {loadingRallies ? (
                 <p className="card-subtitle" style={{ marginBottom: 0 }}>
                   Caricamento rally...
@@ -636,11 +710,63 @@ export default function App() {
                 </p>
               ) : (
                 <ul className="rally-list">
-                  {rallies.map((r) => (
-                    <li key={r.id} className="rally-item">
-                      {r.name || r.title || `Rally #${r.id}`}
-                    </li>
-                  ))}
+                  {rallies.map((r) => {
+                    const phase = getRallyPhase(r)
+                    const ewrcUrl = buildEwrcLink(r, phase)
+                    const title = r.name || r.title || `Rally #${r.id}`
+                    const badgeLabel =
+                      phase === 'completed'
+                        ? 'Concluso'
+                        : phase === 'live'
+                          ? 'In corso'
+                          : 'In programma'
+                    const badgeClass =
+                      phase === 'completed'
+                        ? 'badge-done'
+                        : phase === 'live'
+                          ? 'badge-live'
+                          : 'badge-upcoming'
+                    const actionLabel =
+                      phase === 'completed'
+                        ? 'Risultati ↗'
+                        : phase === 'live'
+                          ? 'Prove speciali ↗'
+                          : 'Dettagli ↗'
+
+                    return (
+                      <li key={r.id} className={`rally-item is-${phase}`}>
+                        <div className="rally-info">
+                          {ewrcUrl ? (
+                            <a
+                              href={ewrcUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="rally-link"
+                            >
+                              {title}
+                            </a>
+                          ) : (
+                            <span className="rally-link">{title}</span>
+                          )}
+                          <span className="rally-date">{formatRallyDate(r.rally_date)}</span>
+                        </div>
+
+                        <div className="rally-meta-right">
+                          {ewrcUrl && (
+                            <a
+                              href={ewrcUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="rally-ext-hint"
+                            >
+                              {actionLabel}
+                            </a>
+                          )}
+                          <span className={`badge ${badgeClass}`}>{badgeLabel}</span>
+                        </div>
+                      </li>
+                    )
+                  })}
                 </ul>
               )}
             </>
@@ -670,6 +796,6 @@ export default function App() {
           />
         )}
       </main>
-    </>
+    </div>
   )
 }
