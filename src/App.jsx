@@ -41,12 +41,16 @@ export default function App() {
   const [password, setPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [alias, setAlias] = useState('')
+  const [signupReminders, setSignupReminders] = useState(false)
   const [authBusy, setAuthBusy] = useState(false)
   const [authNotice, setAuthNotice] = useState(null) // { type: 'error' | 'success', text: string }
 
   const [editingAlias, setEditingAlias] = useState(false)
   const [newAlias, setNewAlias] = useState('')
   const [aliasBusy, setAliasBusy] = useState(false)
+
+  const [showPrefs, setShowPrefs] = useState(false)
+  const [prefBusy, setPrefBusy] = useState(false)
 
   const [statusMsg, setStatusMsg] = useState(null)
   const [error, setError] = useState(null)
@@ -91,7 +95,7 @@ export default function App() {
     async function loadProfile() {
       const { data, error: err } = await supabase
         .from('profiles')
-        .select('id, alias, email, is_admin, created_at')
+        .select('id, alias, email, is_admin, email_reminders_enabled, admin_reminders_enabled, created_at')
         .eq('id', session.user.id)
         .maybeSingle()
 
@@ -115,8 +119,9 @@ export default function App() {
             id: session.user.id,
             alias: fallbackAlias,
             email: session.user.email,
+            email_reminders_enabled: Boolean(session.user.user_metadata?.email_reminders_enabled),
           })
-          .select('id, alias, email, is_admin, created_at')
+          .select('id, alias, email, is_admin, email_reminders_enabled, admin_reminders_enabled, created_at')
           .single()
 
         if (!active) return
@@ -203,7 +208,12 @@ export default function App() {
         const { data, error: signUpErr } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { alias: cleanAlias } },
+          options: {
+            data: {
+              alias: cleanAlias,
+              email_reminders_enabled: signupReminders,
+            },
+          },
         })
         if (signUpErr) throw signUpErr
 
@@ -212,6 +222,7 @@ export default function App() {
             id: data.user.id,
             alias: cleanAlias,
             email: data.user.email,
+            email_reminders_enabled: signupReminders,
           })
           setAuthNotice({ type: 'success', text: 'Registrazione completata!' })
         } else {
@@ -280,7 +291,7 @@ export default function App() {
       .from('profiles')
       .update({ alias: clean })
       .eq('id', session.user.id)
-      .select('id, alias, email, is_admin, created_at')
+      .select('id, alias, email, is_admin, email_reminders_enabled, admin_reminders_enabled, created_at')
       .single()
 
     setAliasBusy(false)
@@ -294,9 +305,32 @@ export default function App() {
     }
   }
 
+  async function handleTogglePreference(field, value) {
+    if (!session?.user) return
+    setPrefBusy(true)
+    setError(null)
+    setStatusMsg(null)
+
+    const { data, error: err } = await supabase
+      .from('profiles')
+      .update({ [field]: value })
+      .eq('id', session.user.id)
+      .select('id, alias, email, is_admin, email_reminders_enabled, admin_reminders_enabled, created_at')
+      .single()
+
+    setPrefBusy(false)
+    if (err) {
+      setError(err.message)
+    } else {
+      setProfile(data)
+      setStatusMsg('Preferenze email aggiornate!')
+    }
+  }
+
   async function handleLogout() {
     await supabase.auth.signOut()
     setAuthMode('login')
+    setShowPrefs(false)
     setAuthNotice({ type: 'success', text: 'Disconnesso.' })
     setStatusMsg(null)
     setError(null)
@@ -308,12 +342,12 @@ export default function App() {
     <div style={{ fontFamily: 'sans-serif', maxWidth: 920, margin: '28px auto', padding: '0 16px' }}>
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', borderBottom: '1px solid #e5e7eb', paddingBottom: 14 }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: 26 }}>Fantarally</h1>
-          <p style={{ margin: '4px 0 0', color: '#6b7280', fontSize: 13 }}>WRC • ERC • CIAR</p>
+          <h1 style={{ margin: 0, fontSize: 26 }}>On-The-Spot</h1>
+          <p style={{ margin: '4px 0 0', color: '#6b7280', fontSize: 13 }}>Fantarally • WRC • ERC • CIAR</p>
         </div>
 
         {session ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             {!editingAlias ? (
               <span style={{ fontSize: 14 }}>
                 Ciao, <strong>{profile?.alias || session.user.email}</strong>
@@ -327,6 +361,13 @@ export default function App() {
                   style={{ fontSize: 11, padding: '2px 6px', cursor: 'pointer', marginLeft: 4 }}
                 >
                   Modifica alias
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowPrefs((prev) => !prev)}
+                  style={{ fontSize: 11, padding: '2px 6px', cursor: 'pointer', marginLeft: 4 }}
+                >
+                  Email
                 </button>
               </span>
             ) : (
@@ -355,6 +396,41 @@ export default function App() {
           <span style={{ fontSize: 13, color: '#6b7280' }}>Non connesso</span>
         )}
       </header>
+
+      {session && showPrefs && profile && (
+        <section style={{ marginTop: 14, border: '1px solid #e5e7eb', borderRadius: 8, padding: 14, background: '#f9fafb' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <strong style={{ fontSize: 14 }}>Preferenze promemoria email</strong>
+            <button
+              type="button"
+              onClick={() => setShowPrefs(false)}
+              style={{ fontSize: 12, padding: '2px 8px', cursor: 'pointer' }}
+            >
+              Chiudi
+            </button>
+          </div>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer', marginBottom: profile.is_admin ? 8 : 0 }}>
+            <input
+              type="checkbox"
+              checked={Boolean(profile.email_reminders_enabled)}
+              disabled={prefBusy}
+              onChange={(e) => handleTogglePreference('email_reminders_enabled', e.target.checked)}
+            />
+            Avvisami via email 24 ore prima della chiusura formazioni
+          </label>
+          {profile.is_admin && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={Boolean(profile.admin_reminders_enabled)}
+                disabled={prefBusy}
+                onChange={(e) => handleTogglePreference('admin_reminders_enabled', e.target.checked)}
+              />
+              (Admin) Avvisami via email quando un rally è pronto per i risultati
+            </label>
+          )}
+        </section>
+      )}
 
       <AdSlot label="Banner superiore (disattivato in test)" />
 
@@ -455,6 +531,17 @@ export default function App() {
                 minLength={6}
                 style={{ padding: 8 }}
               />
+            )}
+
+            {authMode === 'signup' && (
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#374151', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={signupReminders}
+                  onChange={(e) => setSignupReminders(e.target.checked)}
+                />
+                Avvisami via email 24 ore prima della chiusura formazioni
+              </label>
             )}
 
             {authMode === 'reset' && (
