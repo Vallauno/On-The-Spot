@@ -22,7 +22,6 @@ export default function Leaderboard({ championships = [], currentUserId = null }
       setLoading(true)
       setErr(null)
 
-      // 1. Rally completati del campionato E della stagione corrente
       const { data: rallyData, error: rallyErr } = await supabase
         .from('rallies')
         .select('id, name, rally_date, season_year, status')
@@ -53,7 +52,6 @@ export default function Leaderboard({ championships = [], currentUserId = null }
         return
       }
 
-      // 2. Punteggi solo dei rally di quella stagione
       const rallyIds = rallyList.map((r) => r.id)
       const { data: scoreData, error: scoreErr } = await supabase
         .from('user_rally_scores')
@@ -69,7 +67,6 @@ export default function Leaderboard({ championships = [], currentUserId = null }
       const rows = scoreData || []
       if (active) setScores(rows)
 
-      // 3. Alias giocatori da profiles
       const userIds = [...new Set(rows.map((r) => r.user_id))]
       if (userIds.length > 0) {
         const { data: profData } = await supabase
@@ -131,27 +128,8 @@ export default function Leaderboard({ championships = [], currentUserId = null }
       .sort((a, b) => Number(b.total_points || 0) - Number(a.total_points || 0))
   }, [scores, selectedRallyId])
 
-  const tabStyle = (active) => ({
-    padding: '6px 12px',
-    borderRadius: 6,
-    border: active ? '2px solid #111827' : '1px solid #d1d5db',
-    background: active ? '#111827' : '#fff',
-    color: active ? '#fff' : '#111827',
-    cursor: 'pointer',
-    fontWeight: 600,
-    fontSize: 13,
-  })
-
   return (
-    <section
-      style={{
-        marginTop: 24,
-        border: '1px solid #e5e7eb',
-        borderRadius: 8,
-        padding: 16,
-        background: '#fff',
-      }}
-    >
+    <section className="card">
       <div
         style={{
           display: 'flex',
@@ -162,13 +140,16 @@ export default function Leaderboard({ championships = [], currentUserId = null }
           marginBottom: 14,
         }}
       >
-        <h3 style={{ margin: 0 }}>Classifica — Stagione {seasonYear}</h3>
+        <h3 className="card-title" style={{ margin: 0 }}>
+          Classifica — Stagione {seasonYear}
+        </h3>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <select
+            className="select"
             value={championshipId}
             onChange={(e) => setChampionshipId(e.target.value)}
-            style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #d1d5db' }}
+            style={{ width: 'auto', padding: '7px 10px' }}
           >
             {championships.map((c) => (
               <option key={c.id} value={c.id}>
@@ -177,10 +158,18 @@ export default function Leaderboard({ championships = [], currentUserId = null }
             ))}
           </select>
 
-          <button type="button" onClick={() => setView('overall')} style={tabStyle(view === 'overall')}>
+          <button
+            type="button"
+            onClick={() => setView('overall')}
+            className={`btn btn-sm ${view === 'overall' ? 'btn-primary' : 'btn-outline'}`}
+          >
             Generale
           </button>
-          <button type="button" onClick={() => setView('rally')} style={tabStyle(view === 'rally')}>
+          <button
+            type="button"
+            onClick={() => setView('rally')}
+            className={`btn btn-sm ${view === 'rally' ? 'btn-primary' : 'btn-outline'}`}
+          >
             Per Rally
           </button>
         </div>
@@ -189,9 +178,9 @@ export default function Leaderboard({ championships = [], currentUserId = null }
       {view === 'rally' && rallies.length > 0 && (
         <div style={{ marginBottom: 12 }}>
           <select
+            className="select"
             value={selectedRallyId}
             onChange={(e) => setSelectedRallyId(e.target.value)}
-            style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid #d1d5db' }}
           >
             {rallies.map((r) => (
               <option key={r.id} value={r.id}>
@@ -203,116 +192,100 @@ export default function Leaderboard({ championships = [], currentUserId = null }
         </div>
       )}
 
-      {err && (
-        <div style={{ background: '#fee2e2', color: '#991b1b', padding: 8, borderRadius: 6 }}>
-          Errore: {err}
-        </div>
-      )}
+      {err && <div className="alert alert-error">Errore: {err}</div>}
 
       {loading ? (
-        <p style={{ color: '#6b7280', fontSize: 14 }}>Caricamento classifica...</p>
+        <p className="card-subtitle" style={{ marginBottom: 0 }}>
+          Caricamento classifica...
+        </p>
       ) : view === 'overall' ? (
         overallRows.length === 0 ? (
-          <p style={{ color: '#6b7280', fontSize: 14 }}>
+          <p className="card-subtitle" style={{ marginBottom: 0 }}>
             Nessun rally completato per {currentChamp?.name || championshipId} {seasonYear}.
           </p>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <div className="table-wrap">
+            <table className="leaderboard-table">
+              <thead>
+                <tr>
+                  <th>Pos</th>
+                  <th>Giocatore</th>
+                  <th className="text-center">Gare</th>
+                  <th className="text-right">Punti</th>
+                </tr>
+              </thead>
+              <tbody>
+                {overallRows.map((row, i) => {
+                  const isMe = currentUserId && row.user_id === currentUserId
+                  return (
+                    <tr key={row.user_id} className={isMe ? 'is-me' : ''}>
+                      <td>{i + 1}°</td>
+                      <td>
+                        {getPlayerName(row.user_id)} {isMe ? '(tu)' : ''}
+                      </td>
+                      <td className="text-center">{row.rallies}</td>
+                      <td className="text-right" style={{ fontWeight: 700 }}>
+                        {row.total}
+                        {row.droppedCount > 0 && (
+                          <span
+                            style={{
+                              fontSize: 11,
+                              color: '#6b7280',
+                              fontWeight: 400,
+                              marginLeft: 6,
+                            }}
+                          >
+                            ({row.rawTotal} − scarti)
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )
+      ) : rallyRows.length === 0 ? (
+        <p className="card-subtitle" style={{ marginBottom: 0 }}>
+          Nessun punteggio registrato per questo rally.
+        </p>
+      ) : (
+        <div className="table-wrap">
+          <table className="leaderboard-table">
             <thead>
-              <tr style={{ textAlign: 'left', borderBottom: '2px solid #e5e7eb' }}>
-                <th style={{ padding: '8px 6px' }}>Pos</th>
-                <th style={{ padding: '8px 6px' }}>Giocatore</th>
-                <th style={{ padding: '8px 6px', textAlign: 'center' }}>Gare</th>
-                <th style={{ padding: '8px 6px', textAlign: 'right' }}>Punti</th>
+              <tr>
+                <th>Pos</th>
+                <th>Giocatore</th>
+                <th className="text-center">×3</th>
+                <th className="text-center">×2</th>
+                <th className="text-center">×1</th>
+                <th className="text-right">Tot</th>
               </tr>
             </thead>
             <tbody>
-              {overallRows.map((row, i) => {
+              {rallyRows.map((row, i) => {
+                const bd = row.breakdown || {}
                 const isMe = currentUserId && row.user_id === currentUserId
                 return (
-                  <tr
-                    key={row.user_id}
-                    style={{
-                      borderBottom: '1px solid #f3f4f6',
-                      background: isMe ? '#eff6ff' : 'transparent',
-                      fontWeight: isMe ? 600 : 400,
-                    }}
-                  >
-                    <td style={{ padding: '8px 6px' }}>{i + 1}°</td>
-                    <td style={{ padding: '8px 6px' }}>
-                      {getPlayerName(row.user_id)} {isMe ? '(tu)' : ''}
+                  <tr key={row.user_id} className={isMe ? 'is-me' : ''}>
+                    <td>{i + 1}°</td>
+                    <td>
+                      {getPlayerName(row.user_id)}
+                      {bd.reserve_used && <span className="badge badge-reserve">Riserva</span>}
                     </td>
-                    <td style={{ padding: '8px 6px', textAlign: 'center' }}>{row.rallies}</td>
-                    <td style={{ padding: '8px 6px', textAlign: 'right', fontWeight: 700 }}>
-                      {row.total}
-                      {row.droppedCount > 0 && (
-                        <span style={{ fontSize: 11, color: '#6b7280', fontWeight: 400, marginLeft: 6 }}>
-                          ({row.rawTotal} − scarti)
-                        </span>
-                      )}
+                    <td className="text-center">{bd.starter_1_pts ?? 0}</td>
+                    <td className="text-center">{bd.starter_2_pts ?? 0}</td>
+                    <td className="text-center">{bd.starter_3_pts ?? 0}</td>
+                    <td className="text-right" style={{ fontWeight: 700 }}>
+                      {row.total_points}
                     </td>
                   </tr>
                 )
               })}
             </tbody>
           </table>
-        )
-      ) : rallyRows.length === 0 ? (
-        <p style={{ color: '#6b7280', fontSize: 14 }}>Nessun punteggio registrato per questo rally.</p>
-      ) : (
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-          <thead>
-            <tr style={{ textAlign: 'left', borderBottom: '2px solid #e5e7eb' }}>
-              <th style={{ padding: '8px 6px' }}>Pos</th>
-              <th style={{ padding: '8px 6px' }}>Giocatore</th>
-              <th style={{ padding: '8px 6px', textAlign: 'center' }}>×3</th>
-              <th style={{ padding: '8px 6px', textAlign: 'center' }}>×2</th>
-              <th style={{ padding: '8px 6px', textAlign: 'center' }}>×1</th>
-              <th style={{ padding: '8px 6px', textAlign: 'right' }}>Tot</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rallyRows.map((row, i) => {
-              const bd = row.breakdown || {}
-              const isMe = currentUserId && row.user_id === currentUserId
-              return (
-                <tr
-                  key={row.user_id}
-                  style={{
-                    borderBottom: '1px solid #f3f4f6',
-                    background: isMe ? '#eff6ff' : 'transparent',
-                    fontWeight: isMe ? 600 : 400,
-                  }}
-                >
-                  <td style={{ padding: '8px 6px' }}>{i + 1}°</td>
-                  <td style={{ padding: '8px 6px' }}>
-                    {getPlayerName(row.user_id)}{' '}
-                    {bd.reserve_used && (
-                      <span
-                        style={{
-                          fontSize: 11,
-                          background: '#fef3c7',
-                          color: '#92400e',
-                          padding: '2px 6px',
-                          borderRadius: 4,
-                          marginLeft: 4,
-                        }}
-                      >
-                        Riserva
-                      </span>
-                    )}
-                  </td>
-                  <td style={{ padding: '8px 6px', textAlign: 'center' }}>{bd.starter_1_pts ?? 0}</td>
-                  <td style={{ padding: '8px 6px', textAlign: 'center' }}>{bd.starter_2_pts ?? 0}</td>
-                  <td style={{ padding: '8px 6px', textAlign: 'center' }}>{bd.starter_3_pts ?? 0}</td>
-                  <td style={{ padding: '8px 6px', textAlign: 'right', fontWeight: 700 }}>
-                    {row.total_points}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+        </div>
       )}
     </section>
   )
