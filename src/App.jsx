@@ -35,11 +35,14 @@ export default function App() {
   const [loadingRallies, setLoadingRallies] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
 
+  // Auth states: 'login' | 'signup' | 'forgot' | 'reset'
   const [authMode, setAuthMode] = useState('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
   const [alias, setAlias] = useState('')
   const [authBusy, setAuthBusy] = useState(false)
+  const [authNotice, setAuthNotice] = useState(null) // { type: 'error' | 'success', text: string }
 
   const [editingAlias, setEditingAlias] = useState(false)
   const [newAlias, setNewAlias] = useState('')
@@ -63,8 +66,16 @@ export default function App() {
       setSession(data.session || null)
     })
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession || null)
+
+      if (event === 'PASSWORD_RECOVERY') {
+        setAuthMode('reset')
+        setAuthNotice({
+          type: 'success',
+          text: 'Inserisci la tua nuova password per completare il recupero.',
+        })
+      }
     })
 
     return () => listener.subscription.unsubscribe()
@@ -178,20 +189,19 @@ export default function App() {
 
   async function handleAuthSubmit(e) {
     e.preventDefault()
-    setError(null)
-    setStatusMsg(null)
+    setAuthNotice(null)
     setAuthBusy(true)
 
     try {
       if (authMode === 'signup') {
         const cleanAlias = alias.trim()
         if (!cleanAlias) {
-          setError('Inserisci un alias giocatore.')
+          setAuthNotice({ type: 'error', text: 'Inserisci un alias giocatore.' })
           return
         }
 
         const { data, error: signUpErr } = await supabase.auth.signUp({
-          email,
+          email: email.trim(),
           password,
           options: { data: { alias: cleanAlias } },
         })
@@ -203,20 +213,56 @@ export default function App() {
             alias: cleanAlias,
             email: data.user.email,
           })
-          setStatusMsg('Registrazione completata!')
+          setAuthNotice({ type: 'success', text: 'Registrazione completata!' })
         } else {
-          setStatusMsg('Registrazione inviata: controlla la tua email per confermare l’account.')
+          setAuthNotice({
+            type: 'success',
+            text: 'Registrazione inviata: controlla la tua email per confermare l’account.',
+          })
         }
+      } else if (authMode === 'forgot') {
+        const cleanEmail = email.trim()
+        if (!cleanEmail) {
+          setAuthNotice({ type: 'error', text: 'Inserisci la tua email.' })
+          return
+        }
+
+        const { error: resetErr } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+          redirectTo: window.location.origin,
+        })
+        if (resetErr) throw resetErr
+
+        setAuthNotice({
+          type: 'success',
+          text: 'Email inviata! Controlla la posta (anche lo spam) e clicca sul link per scegliere la nuova password.',
+        })
+      } else if (authMode === 'reset') {
+        if (newPassword.length < 6) {
+          setAuthNotice({ type: 'error', text: 'La password deve avere almeno 6 caratteri.' })
+          return
+        }
+
+        const { error: updateErr } = await supabase.auth.updateUser({
+          password: newPassword,
+        })
+        if (updateErr) throw updateErr
+
+        setNewPassword('')
+        setAuthMode('login')
+        setAuthNotice({
+          type: 'success',
+          text: 'Password aggiornata con successo!',
+        })
       } else {
         const { error: signInErr } = await supabase.auth.signInWithPassword({
-          email,
+          email: email.trim(),
           password,
         })
         if (signInErr) throw signInErr
-        setStatusMsg('Accesso effettuato!')
+        setAuthNotice(null)
       }
     } catch (err) {
-      setError(err.message)
+      setAuthNotice({ type: 'error', text: err.message })
     } finally {
       setAuthBusy(false)
     }
@@ -250,8 +296,13 @@ export default function App() {
 
   async function handleLogout() {
     await supabase.auth.signOut()
-    setStatusMsg('Disconnesso.')
+    setAuthMode('login')
+    setAuthNotice({ type: 'success', text: 'Disconnesso.' })
+    setStatusMsg(null)
+    setError(null)
   }
+
+  const showAuthSection = !session || authMode === 'reset'
 
   return (
     <div style={{ fontFamily: 'sans-serif', maxWidth: 920, margin: '28px auto', padding: '0 16px' }}>
@@ -316,6 +367,177 @@ export default function App() {
         <div style={{ background: '#dcfce7', color: '#166534', padding: 10, borderRadius: 6, marginTop: 14 }}>
           {statusMsg}
         </div>
+      )}
+
+      {showAuthSection && (
+        <section style={{ marginTop: 20, border: '1px solid #e5e7eb', borderRadius: 8, padding: 16, maxWidth: 420 }}>
+          {authMode !== 'reset' && (
+            <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('login')
+                  setAuthNotice(null)
+                }}
+                style={{ flex: 1, padding: '6px 10px', cursor: 'pointer', fontWeight: authMode === 'login' ? 700 : 400 }}
+              >
+                Accedi
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('signup')
+                  setAuthNotice(null)
+                }}
+                style={{ flex: 1, padding: '6px 10px', cursor: 'pointer', fontWeight: authMode === 'signup' ? 700 : 400 }}
+              >
+                Registrati
+              </button>
+            </div>
+          )}
+
+          {authMode === 'forgot' && (
+            <p style={{ margin: '0 0 12px', fontSize: 13, color: '#4b5563' }}>
+              Inserisci la tua email: ti invieremo un link per impostare una nuova password.
+            </p>
+          )}
+
+          {authMode === 'reset' && (
+            <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>Imposta nuova password</h3>
+          )}
+
+          {authNotice && (
+            <div
+              style={{
+                background: authNotice.type === 'error' ? '#fee2e2' : '#dcfce7',
+                color: authNotice.type === 'error' ? '#991b1b' : '#166534',
+                border: `1px solid ${authNotice.type === 'error' ? '#fecaca' : '#bbf7d0'}`,
+                padding: '10px 12px',
+                borderRadius: 6,
+                marginBottom: 12,
+                fontSize: 14,
+              }}
+            >
+              {authNotice.text}
+            </div>
+          )}
+
+          <form onSubmit={handleAuthSubmit} style={{ display: 'grid', gap: 10 }}>
+            {authMode === 'signup' && (
+              <input
+                type="text"
+                placeholder="Alias giocatore"
+                value={alias}
+                onChange={(e) => setAlias(e.target.value)}
+                required
+                style={{ padding: 8 }}
+              />
+            )}
+
+            {authMode !== 'reset' && (
+              <input
+                type="email"
+                placeholder="Email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                style={{ padding: 8 }}
+              />
+            )}
+
+            {(authMode === 'login' || authMode === 'signup') && (
+              <input
+                type="password"
+                placeholder="Password (min. 6 caratteri)"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={6}
+                style={{ padding: 8 }}
+              />
+            )}
+
+            {authMode === 'reset' && (
+              <input
+                type="password"
+                placeholder="Nuova password (min. 6 caratteri)"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                required
+                minLength={6}
+                style={{ padding: 8 }}
+              />
+            )}
+
+            <button
+              type="submit"
+              disabled={authBusy}
+              style={{
+                padding: '8px 12px',
+                background: '#111827',
+                color: '#fff',
+                border: 'none',
+                borderRadius: 6,
+                cursor: 'pointer',
+                fontWeight: 600,
+              }}
+            >
+              {authBusy
+                ? 'Attendere...'
+                : authMode === 'signup'
+                  ? 'Crea account'
+                  : authMode === 'forgot'
+                    ? 'Invia link di recupero'
+                    : authMode === 'reset'
+                      ? 'Salva nuova password'
+                      : 'Entra'}
+            </button>
+          </form>
+
+          {authMode === 'login' && (
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('forgot')
+                setAuthNotice(null)
+              }}
+              style={{
+                marginTop: 10,
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                color: '#2563eb',
+                fontSize: 13,
+                cursor: 'pointer',
+                textDecoration: 'underline',
+              }}
+            >
+              Password dimenticata?
+            </button>
+          )}
+
+          {authMode === 'forgot' && (
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('login')
+                setAuthNotice(null)
+              }}
+              style={{
+                marginTop: 10,
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                color: '#4b5563',
+                fontSize: 13,
+                cursor: 'pointer',
+                textDecoration: 'underline',
+              }}
+            >
+              ← Torna al login
+            </button>
+          )}
+        </section>
       )}
 
       <nav style={{ display: 'flex', gap: 8, marginTop: 20, flexWrap: 'wrap' }}>
@@ -391,72 +613,6 @@ export default function App() {
           championships={championships}
           onImported={() => setRefreshKey((k) => k + 1)}
         />
-      )}
-
-      {!session && (
-        <section style={{ marginTop: 24, border: '1px solid #e5e7eb', borderRadius: 8, padding: 16, maxWidth: 420 }}>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-            <button
-              type="button"
-              onClick={() => setAuthMode('login')}
-              style={{ flex: 1, padding: '6px 10px', cursor: 'pointer', fontWeight: authMode === 'login' ? 700 : 400 }}
-            >
-              Accedi
-            </button>
-            <button
-              type="button"
-              onClick={() => setAuthMode('signup')}
-              style={{ flex: 1, padding: '6px 10px', cursor: 'pointer', fontWeight: authMode === 'signup' ? 700 : 400 }}
-            >
-              Registrati
-            </button>
-          </div>
-
-          <form onSubmit={handleAuthSubmit} style={{ display: 'grid', gap: 10 }}>
-            {authMode === 'signup' && (
-              <input
-                type="text"
-                placeholder="Alias giocatore"
-                value={alias}
-                onChange={(e) => setAlias(e.target.value)}
-                required
-                style={{ padding: 8 }}
-              />
-            )}
-            <input
-              type="email"
-              placeholder="Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              style={{ padding: 8 }}
-            />
-            <input
-              type="password"
-              placeholder="Password (min. 6 caratteri)"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={6}
-              style={{ padding: 8 }}
-            />
-            <button
-              type="submit"
-              disabled={authBusy}
-              style={{
-                padding: '8px 12px',
-                background: '#111827',
-                color: '#fff',
-                border: 'none',
-                borderRadius: 6,
-                cursor: 'pointer',
-                fontWeight: 600,
-              }}
-            >
-              {authBusy ? 'Attendere...' : authMode === 'signup' ? 'Crea account' : 'Entra'}
-            </button>
-          </form>
-        </section>
       )}
     </div>
   )
