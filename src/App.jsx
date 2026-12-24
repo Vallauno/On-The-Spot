@@ -43,7 +43,7 @@ export default function App() {
   const [alias, setAlias] = useState('')
   const [signupReminders, setSignupReminders] = useState(false)
   const [authBusy, setAuthBusy] = useState(false)
-  const [authNotice, setAuthNotice] = useState(null) // { type: 'error' | 'success', text: string }
+  const [authNotice, setAuthNotice] = useState(null)
 
   const [editingAlias, setEditingAlias] = useState(false)
   const [newAlias, setNewAlias] = useState('')
@@ -339,368 +339,337 @@ export default function App() {
   const showAuthSection = !session || authMode === 'reset'
 
   return (
-    <div style={{ fontFamily: 'sans-serif', maxWidth: 920, margin: '28px auto', padding: '0 16px' }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', borderBottom: '1px solid #e5e7eb', paddingBottom: 14 }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: 26 }}>On-The-Spot</h1>
-          <p style={{ margin: '4px 0 0', color: '#6b7280', fontSize: 13 }}>Fantarally • WRC • ERC • CIAR</p>
-        </div>
+    <>
+      <header className="app-header">
+        <div className="app-header-inner">
+          <div>
+            <h1 className="brand-title">
+              On-The-<span>Spot</span>
+            </h1>
+            <p className="brand-sub">Fantarally • WRC • ERC • CIAR</p>
+          </div>
 
-        {session ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            {!editingAlias ? (
-              <span style={{ fontSize: 14 }}>
-                Ciao, <strong>{profile?.alias || session.user.email}</strong>
-                {profile?.is_admin ? ' (Admin)' : ''}{' '}
+          {session ? (
+            <div className="header-user">
+              {!editingAlias ? (
+                <>
+                  <span>
+                    Ciao, <strong>{profile?.alias || session.user.email}</strong>
+                    {profile?.is_admin ? ' (Admin)' : ''}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost-light"
+                    onClick={() => {
+                      setNewAlias(profile?.alias || '')
+                      setEditingAlias(true)
+                    }}
+                  >
+                    Alias
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost-light"
+                    onClick={() => setShowPrefs((prev) => !prev)}
+                  >
+                    Email
+                  </button>
+                </>
+              ) : (
+                <form onSubmit={handleSaveAlias} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    className="input"
+                    value={newAlias}
+                    onChange={(e) => setNewAlias(e.target.value)}
+                    placeholder="Nuovo alias"
+                    required
+                    style={{ width: 140, padding: '6px 8px' }}
+                  />
+                  <button type="submit" disabled={aliasBusy} className="btn btn-accent btn-sm">
+                    {aliasBusy ? '...' : 'Salva'}
+                  </button>
+                  <button type="button" onClick={() => setEditingAlias(false)} className="btn btn-ghost-light">
+                    Annulla
+                  </button>
+                </form>
+              )}
+              <button onClick={handleLogout} className="btn btn-ghost-light">
+                Esci
+              </button>
+            </div>
+          ) : (
+            <span className="header-status-guest">Non connesso</span>
+          )}
+        </div>
+      </header>
+
+      <main className="app-shell">
+        {session && showPrefs && profile && (
+          <section className="card" style={{ marginTop: 0, background: '#f9fafb' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <strong style={{ fontSize: 14 }}>Preferenze promemoria email</strong>
+              <button type="button" onClick={() => setShowPrefs(false)} className="btn btn-outline btn-sm">
+                Chiudi
+              </button>
+            </div>
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                fontSize: 14,
+                cursor: 'pointer',
+                marginBottom: profile.is_admin ? 8 : 0,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={Boolean(profile.email_reminders_enabled)}
+                disabled={prefBusy}
+                onChange={(e) => handleTogglePreference('email_reminders_enabled', e.target.checked)}
+              />
+              Avvisami via email 24 ore prima della chiusura formazioni
+            </label>
+            {profile.is_admin && (
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(profile.admin_reminders_enabled)}
+                  disabled={prefBusy}
+                  onChange={(e) => handleTogglePreference('admin_reminders_enabled', e.target.checked)}
+                />
+                (Admin) Avvisami via email quando un rally è pronto per i risultati
+              </label>
+            )}
+          </section>
+        )}
+
+        <AdSlot label="Banner superiore (disattivato in test)" />
+
+        {error && <div className="alert alert-error">Errore: {error}</div>}
+        {statusMsg && <div className="alert alert-success">{statusMsg}</div>}
+
+        {showAuthSection && (
+          <section className="card auth-card">
+            {authMode !== 'reset' && (
+              <div className="auth-tabs">
                 <button
                   type="button"
                   onClick={() => {
-                    setNewAlias(profile?.alias || '')
-                    setEditingAlias(true)
+                    setAuthMode('login')
+                    setAuthNotice(null)
                   }}
-                  style={{ fontSize: 11, padding: '2px 6px', cursor: 'pointer', marginLeft: 4 }}
+                  className={`btn ${authMode === 'login' ? 'btn-primary' : 'btn-outline'}`}
+                  style={{ flex: 1 }}
                 >
-                  Modifica alias
+                  Accedi
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowPrefs((prev) => !prev)}
-                  style={{ fontSize: 11, padding: '2px 6px', cursor: 'pointer', marginLeft: 4 }}
+                  onClick={() => {
+                    setAuthMode('signup')
+                    setAuthNotice(null)
+                  }}
+                  className={`btn ${authMode === 'signup' ? 'btn-primary' : 'btn-outline'}`}
+                  style={{ flex: 1 }}
                 >
-                  Email
+                  Registrati
                 </button>
-              </span>
-            ) : (
-              <form onSubmit={handleSaveAlias} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              </div>
+            )}
+
+            {authMode === 'forgot' && (
+              <p className="card-subtitle">
+                Inserisci la tua email: ti invieremo un link per impostare una nuova password.
+              </p>
+            )}
+
+            {authMode === 'reset' && (
+              <h3 className="card-title" style={{ marginBottom: 12 }}>
+                Imposta nuova password
+              </h3>
+            )}
+
+            {authNotice && (
+              <div
+                className={`alert ${authNotice.type === 'error' ? 'alert-error' : 'alert-success'}`}
+                style={{ marginTop: 0, marginBottom: 12 }}
+              >
+                {authNotice.text}
+              </div>
+            )}
+
+            <form onSubmit={handleAuthSubmit} style={{ display: 'grid', gap: 10 }}>
+              {authMode === 'signup' && (
                 <input
                   type="text"
-                  value={newAlias}
-                  onChange={(e) => setNewAlias(e.target.value)}
-                  placeholder="Nuovo alias"
+                  className="input"
+                  placeholder="Alias giocatore"
+                  value={alias}
+                  onChange={(e) => setAlias(e.target.value)}
                   required
-                  style={{ padding: '4px 6px', fontSize: 13 }}
                 />
-                <button type="submit" disabled={aliasBusy} style={{ fontSize: 12, padding: '4px 8px', cursor: 'pointer' }}>
-                  {aliasBusy ? '...' : 'Salva'}
-                </button>
-                <button type="button" onClick={() => setEditingAlias(false)} style={{ fontSize: 12, padding: '4px 8px', cursor: 'pointer' }}>
-                  Annulla
-                </button>
-              </form>
-            )}
-            <button onClick={handleLogout} style={{ padding: '6px 12px', cursor: 'pointer' }}>
-              Esci
-            </button>
-          </div>
-        ) : (
-          <span style={{ fontSize: 13, color: '#6b7280' }}>Non connesso</span>
-        )}
-      </header>
+              )}
 
-      {session && showPrefs && profile && (
-        <section style={{ marginTop: 14, border: '1px solid #e5e7eb', borderRadius: 8, padding: 14, background: '#f9fafb' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <strong style={{ fontSize: 14 }}>Preferenze promemoria email</strong>
-            <button
-              type="button"
-              onClick={() => setShowPrefs(false)}
-              style={{ fontSize: 12, padding: '2px 8px', cursor: 'pointer' }}
-            >
-              Chiudi
-            </button>
-          </div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer', marginBottom: profile.is_admin ? 8 : 0 }}>
-            <input
-              type="checkbox"
-              checked={Boolean(profile.email_reminders_enabled)}
-              disabled={prefBusy}
-              onChange={(e) => handleTogglePreference('email_reminders_enabled', e.target.checked)}
-            />
-            Avvisami via email 24 ore prima della chiusura formazioni
-          </label>
-          {profile.is_admin && (
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={Boolean(profile.admin_reminders_enabled)}
-                disabled={prefBusy}
-                onChange={(e) => handleTogglePreference('admin_reminders_enabled', e.target.checked)}
-              />
-              (Admin) Avvisami via email quando un rally è pronto per i risultati
-            </label>
-          )}
-        </section>
-      )}
+              {authMode !== 'reset' && (
+                <input
+                  type="email"
+                  className="input"
+                  placeholder="Email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              )}
 
-      <AdSlot label="Banner superiore (disattivato in test)" />
+              {(authMode === 'login' || authMode === 'signup') && (
+                <input
+                  type="password"
+                  className="input"
+                  placeholder="Password (min. 6 caratteri)"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  minLength={6}
+                />
+              )}
 
-      {error && (
-        <div style={{ background: '#fee2e2', color: '#991b1b', padding: 10, borderRadius: 6, marginTop: 14 }}>
-          Errore: {error}
-        </div>
-      )}
-      {statusMsg && (
-        <div style={{ background: '#dcfce7', color: '#166534', padding: 10, borderRadius: 6, marginTop: 14 }}>
-          {statusMsg}
-        </div>
-      )}
+              {authMode === 'signup' && (
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#374151', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={signupReminders}
+                    onChange={(e) => setSignupReminders(e.target.checked)}
+                  />
+                  Avvisami via email 24 ore prima della chiusura formazioni
+                </label>
+              )}
 
-      {showAuthSection && (
-        <section style={{ marginTop: 20, border: '1px solid #e5e7eb', borderRadius: 8, padding: 16, maxWidth: 420 }}>
-          {authMode !== 'reset' && (
-            <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+              {authMode === 'reset' && (
+                <input
+                  type="password"
+                  className="input"
+                  placeholder="Nuova password (min. 6 caratteri)"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                  minLength={6}
+                />
+              )}
+
+              <button type="submit" disabled={authBusy} className="btn btn-accent">
+                {authBusy
+                  ? 'Attendere...'
+                  : authMode === 'signup'
+                    ? 'Crea account'
+                    : authMode === 'forgot'
+                      ? 'Invia link di recupero'
+                      : authMode === 'reset'
+                        ? 'Salva nuova password'
+                        : 'Entra'}
+              </button>
+            </form>
+
+            {authMode === 'login' && (
               <button
                 type="button"
+                className="auth-link"
+                onClick={() => {
+                  setAuthMode('forgot')
+                  setAuthNotice(null)
+                }}
+              >
+                Password dimenticata?
+              </button>
+            )}
+
+            {authMode === 'forgot' && (
+              <button
+                type="button"
+                className="auth-link"
+                style={{ color: '#4b5563' }}
                 onClick={() => {
                   setAuthMode('login')
                   setAuthNotice(null)
                 }}
-                style={{ flex: 1, padding: '6px 10px', cursor: 'pointer', fontWeight: authMode === 'login' ? 700 : 400 }}
               >
-                Accedi
+                ← Torna al login
               </button>
+            )}
+          </section>
+        )}
+
+        <nav className="champ-nav">
+          {championships.map((c) => {
+            const isActive = c.id === selectedChampId
+            return (
               <button
-                type="button"
-                onClick={() => {
-                  setAuthMode('signup')
-                  setAuthNotice(null)
-                }}
-                style={{ flex: 1, padding: '6px 10px', cursor: 'pointer', fontWeight: authMode === 'signup' ? 700 : 400 }}
+                key={c.id}
+                onClick={() => setSelectedChampId(c.id)}
+                className={`champ-tab ${isActive ? 'active' : ''}`}
               >
-                Registrati
+                {c.name}
               </button>
-            </div>
-          )}
+            )
+          })}
+        </nav>
 
-          {authMode === 'forgot' && (
-            <p style={{ margin: '0 0 12px', fontSize: 13, color: '#4b5563' }}>
-              Inserisci la tua email: ti invieremo un link per impostare una nuova password.
+        <section className="card">
+          {selectedChampionship ? (
+            <>
+              <h2 className="card-title">
+                {selectedChampionship.name} — Stagione {selectedChampionship.season_year}
+              </h2>
+              <p className="card-subtitle">
+                Scarti a fine stagione: <strong>{selectedChampionship.drop_worst_count}</strong>
+              </p>
+
+              <h3 style={{ margin: '0 0 10px', fontSize: 15 }}>Rally del campionato</h3>
+              {loadingRallies ? (
+                <p className="card-subtitle" style={{ marginBottom: 0 }}>
+                  Caricamento rally...
+                </p>
+              ) : rallies.length === 0 ? (
+                <p className="card-subtitle" style={{ marginBottom: 0 }}>
+                  Nessun rally ancora inserito per questo campionato.
+                </p>
+              ) : (
+                <ul className="rally-list">
+                  {rallies.map((r) => (
+                    <li key={r.id} className="rally-item">
+                      {r.name || r.title || `Rally #${r.id}`}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          ) : (
+            <p className="card-subtitle" style={{ marginBottom: 0 }}>
+              Caricamento campionati...
             </p>
-          )}
-
-          {authMode === 'reset' && (
-            <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>Imposta nuova password</h3>
-          )}
-
-          {authNotice && (
-            <div
-              style={{
-                background: authNotice.type === 'error' ? '#fee2e2' : '#dcfce7',
-                color: authNotice.type === 'error' ? '#991b1b' : '#166534',
-                border: `1px solid ${authNotice.type === 'error' ? '#fecaca' : '#bbf7d0'}`,
-                padding: '10px 12px',
-                borderRadius: 6,
-                marginBottom: 12,
-                fontSize: 14,
-              }}
-            >
-              {authNotice.text}
-            </div>
-          )}
-
-          <form onSubmit={handleAuthSubmit} style={{ display: 'grid', gap: 10 }}>
-            {authMode === 'signup' && (
-              <input
-                type="text"
-                placeholder="Alias giocatore"
-                value={alias}
-                onChange={(e) => setAlias(e.target.value)}
-                required
-                style={{ padding: 8 }}
-              />
-            )}
-
-            {authMode !== 'reset' && (
-              <input
-                type="email"
-                placeholder="Email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                style={{ padding: 8 }}
-              />
-            )}
-
-            {(authMode === 'login' || authMode === 'signup') && (
-              <input
-                type="password"
-                placeholder="Password (min. 6 caratteri)"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={6}
-                style={{ padding: 8 }}
-              />
-            )}
-
-            {authMode === 'signup' && (
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#374151', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={signupReminders}
-                  onChange={(e) => setSignupReminders(e.target.checked)}
-                />
-                Avvisami via email 24 ore prima della chiusura formazioni
-              </label>
-            )}
-
-            {authMode === 'reset' && (
-              <input
-                type="password"
-                placeholder="Nuova password (min. 6 caratteri)"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-                minLength={6}
-                style={{ padding: 8 }}
-              />
-            )}
-
-            <button
-              type="submit"
-              disabled={authBusy}
-              style={{
-                padding: '8px 12px',
-                background: '#111827',
-                color: '#fff',
-                border: 'none',
-                borderRadius: 6,
-                cursor: 'pointer',
-                fontWeight: 600,
-              }}
-            >
-              {authBusy
-                ? 'Attendere...'
-                : authMode === 'signup'
-                  ? 'Crea account'
-                  : authMode === 'forgot'
-                    ? 'Invia link di recupero'
-                    : authMode === 'reset'
-                      ? 'Salva nuova password'
-                      : 'Entra'}
-            </button>
-          </form>
-
-          {authMode === 'login' && (
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode('forgot')
-                setAuthNotice(null)
-              }}
-              style={{
-                marginTop: 10,
-                background: 'none',
-                border: 'none',
-                padding: 0,
-                color: '#2563eb',
-                fontSize: 13,
-                cursor: 'pointer',
-                textDecoration: 'underline',
-              }}
-            >
-              Password dimenticata?
-            </button>
-          )}
-
-          {authMode === 'forgot' && (
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode('login')
-                setAuthNotice(null)
-              }}
-              style={{
-                marginTop: 10,
-                background: 'none',
-                border: 'none',
-                padding: 0,
-                color: '#4b5563',
-                fontSize: 13,
-                cursor: 'pointer',
-                textDecoration: 'underline',
-              }}
-            >
-              ← Torna al login
-            </button>
           )}
         </section>
-      )}
 
-      <nav style={{ display: 'flex', gap: 8, marginTop: 20, flexWrap: 'wrap' }}>
-        {championships.map((c) => {
-          const isActive = c.id === selectedChampId
-          return (
-            <button
-              key={c.id}
-              onClick={() => setSelectedChampId(c.id)}
-              style={{
-                padding: '8px 14px',
-                borderRadius: 6,
-                border: isActive ? '2px solid #111827' : '1px solid #d1d5db',
-                background: isActive ? '#111827' : '#ffffff',
-                color: isActive ? '#ffffff' : '#111827',
-                cursor: 'pointer',
-                fontWeight: 600,
-              }}
-            >
-              {c.name}
-            </button>
-          )
-        })}
-      </nav>
-
-      <section style={{ marginTop: 20, border: '1px solid #e5e7eb', borderRadius: 8, padding: 16 }}>
-        {selectedChampionship ? (
-          <>
-            <h2 style={{ marginTop: 0 }}>
-              {selectedChampionship.name} — Stagione {selectedChampionship.season_year}
-            </h2>
-            <p style={{ margin: '0 0 12px', color: '#4b5563', fontSize: 14 }}>
-              Scarti a fine stagione: <strong>{selectedChampionship.drop_worst_count}</strong>
-            </p>
-
-            <h3 style={{ marginBottom: 8 }}>Rally del campionato</h3>
-            {loadingRallies ? (
-              <p style={{ color: '#6b7280' }}>Caricamento rally...</p>
-            ) : rallies.length === 0 ? (
-              <p style={{ color: '#6b7280' }}>Nessun rally ancora inserito per questo campionato.</p>
-            ) : (
-              <ul style={{ margin: 0, paddingLeft: 20 }}>
-                {rallies.map((r) => (
-                  <li key={r.id}>
-                    <strong>{r.name || r.title || `Rally #${r.id}`}</strong>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        ) : (
-          <p style={{ color: '#6b7280' }}>Caricamento campionati...</p>
+        {session && activeRally && (
+          <LineupForm rally={activeRally} user={session.user} />
         )}
-      </section>
 
-      {session && activeRally && (
-        <LineupForm
-          rally={activeRally}
-          user={session.user}
-        />
-      )}
+        {championships.length > 0 && (
+          <Leaderboard
+            key={refreshKey}
+            championships={championships}
+            currentUserId={session?.user?.id}
+          />
+        )}
 
-      {championships.length > 0 && (
-        <Leaderboard
-          key={refreshKey}
-          championships={championships}
-          currentUserId={session?.user?.id}
-        />
-      )}
-
-      {profile?.is_admin && championships.length > 0 && (
-        <AdminPanel
-          championships={championships}
-          onImported={() => setRefreshKey((k) => k + 1)}
-        />
-      )}
-    </div>
+        {profile?.is_admin && championships.length > 0 && (
+          <AdminPanel
+            championships={championships}
+            onImported={() => setRefreshKey((k) => k + 1)}
+          />
+        )}
+      </main>
+    </>
   )
 }
