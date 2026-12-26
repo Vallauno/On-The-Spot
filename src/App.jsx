@@ -518,3 +518,217 @@ export default function App() {
                     required
                   />
                 </label>
+              )}
+
+              <label className="field">
+                <span>Email</span>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="nome@esempio.it"
+                  required
+                />
+              </label>
+
+              <label className="field">
+                <span>Password</span>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  minLength={6}
+                  required
+                />
+              </label>
+
+              {authMode === 'signup' && (
+                <>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#374151', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={signupReminders}
+                      onChange={(e) => setSignupReminders(e.target.checked)}
+                    />
+                    Avvisami via email 24 ore prima della chiusura formazioni
+                  </label>
+                  <p style={{ margin: '-4px 0 0 24px', fontSize: 12, color: '#6b7280' }}>
+                    Le email (sia di conferma che i promemoria) potrebbero finire in <strong>Spam / Posta indesiderata</strong>.
+                  </p>
+                </>
+              )}
+
+              <button type="submit" className="btn btn-primary" disabled={authBusy}>
+                {authBusy
+                  ? 'Attendere...'
+                  : authMode === 'login'
+                    ? 'Accedi'
+                    : 'Registrati'}
+              </button>
+            </form>
+          </section>
+        )}
+
+        {/* Calendar / Rallies */}
+        <section className="card" style={{ marginBottom: 16 }}>
+          <div className="card-header">
+            <h2 className="card-title">Calendario rally</h2>
+            {profile?.alias && <span className="muted">Giocatore: {profile.alias}</span>}
+          </div>
+
+          {loadingInit || loadingRallies ? (
+            <p className="muted">Caricamento calendario...</p>
+          ) : rallies.length === 0 ? (
+            <p className="muted">Nessun rally disponibile per questo campionato.</p>
+          ) : (
+            <div className="rally-list">
+              {rallies.map((rally) => {
+                const phase = getRallyPhase(rally)
+                const isSelected = rally.id === selectedRallyId
+                const ewrcUrl = buildEwrcLink(rally, phase)
+
+                const badgeText =
+                  phase === 'completed'
+                    ? 'Concluso'
+                    : phase === 'live'
+                      ? 'In corso'
+                      : 'In programma'
+
+                const actionText =
+                  phase === 'completed'
+                    ? 'Risultati eWRC'
+                    : phase === 'live'
+                      ? 'Tempi PS'
+                      : 'Scheda eWRC'
+
+                return (
+                  <div
+                    key={rally.id}
+                    className={`rally-row ${isSelected ? 'is-selected' : ''}`}
+                    onClick={() => setSelectedRallyId(rally.id)}
+                  >
+                    <div className="rally-main">
+                      <div className="rally-top">
+                        {ewrcUrl ? (
+                          <a
+                            href={ewrcUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="rally-link"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {rally.name}
+                          </a>
+                        ) : (
+                          <span className="rally-link">{rally.name}</span>
+                        )}
+                        <span className={`badge badge-${phase}`}>{badgeText}</span>
+                      </div>
+                      <div className="rally-sub">
+                        Chiusura formazioni: {formatDateTime(rally.lock_at)}
+                      </div>
+                    </div>
+
+                    <div className="rally-actions">
+                      {ewrcUrl && (
+                        <a
+                          href={ewrcUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn btn-sm btn-ghost"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {actionText}
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${isSelected ? 'btn-primary' : 'btn-outline'}`}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setSelectedRallyId(rally.id)
+                        }}
+                      >
+                        {isSelected ? 'Selezionato' : 'Seleziona'}
+                      </button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </section>
+
+        <AdSlot slotId="mid-banner" style={{ marginBottom: 16 }} />
+
+        {/* Lineup Form */}
+        {selectedRally && (
+          <section className="card" style={{ marginBottom: 16 }}>
+            <LineupForm
+              rally={selectedRally}
+              championship={selectedChamp}
+              userId={userId}
+              phase={getRallyPhase(selectedRally)}
+              onSaved={() => {
+                setInfoMsg('Formazione salvata.')
+                setLeaderboardRefreshKey((k) => k + 1)
+              }}
+            />
+          </section>
+        )}
+
+        {/* Leaderboard */}
+        {selectedChamp && (
+          <section className="card" style={{ marginBottom: 16 }}>
+            <Leaderboard
+              championshipId={selectedChamp.id}
+              rallyId={selectedRally?.id || null}
+              refreshKey={leaderboardRefreshKey}
+            />
+          </section>
+        )}
+
+        <AdSlot slotId="bottom-banner" />
+      </main>
+
+      {showRules && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setShowRules(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.5)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+            zIndex: 50,
+          }}
+        >
+          <div
+            className="card"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 520, width: '100%' }}
+          >
+            <div className="card-header">
+              <h2 className="card-title">Regolamento</h2>
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                onClick={() => setShowRules(false)}
+              >
+                Chiudi
+              </button>
+            </div>
+            <p style={{ fontSize: 14, color: '#374151', margin: 0 }}>
+              Inserisci la tua formazione prima della chiusura indicata per ciascun rally.
+              Una volta chiusa la gara, i link puntano automaticamente ai tempi PS in corso e ai risultati finali su eWRC-results.
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
