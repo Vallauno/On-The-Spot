@@ -1,11 +1,13 @@
+import nodemailer from 'nodemailer'
+
 const SUPABASE_URL = process.env.SUPABASE_URL?.replace(/\/+$/, '')
 const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY
-const RESEND_API_KEY = process.env.RESEND_API_KEY
+const GMAIL_USER = process.env.GMAIL_USER
+const GMAIL_APP_PASSWORD = process.env.GMAIL_APP_PASSWORD
 const SITE_URL = process.env.SITE_URL || 'https://on-the-spot.workers.dev'
-const FROM_EMAIL = process.env.FROM_EMAIL || 'On-The-Spot <onboarding@resend.dev>'
 
-if (!SUPABASE_URL || !SUPABASE_SECRET_KEY || !RESEND_API_KEY) {
-  console.error('Mancano SUPABASE_URL, SUPABASE_SECRET_KEY o RESEND_API_KEY.')
+if (!SUPABASE_URL || !SUPABASE_SECRET_KEY || !GMAIL_USER || !GMAIL_APP_PASSWORD) {
+  console.error('Mancano SUPABASE_URL, SUPABASE_SECRET_KEY, GMAIL_USER o GMAIL_APP_PASSWORD.')
   process.exit(1)
 }
 
@@ -13,6 +15,14 @@ const sbHeaders = {
   apikey: SUPABASE_SECRET_KEY,
   'Content-Type': 'application/json',
 }
+
+const transporter = nodemailer.createTransport({
+  service: 'gmail',
+  auth: {
+    user: GMAIL_USER,
+    pass: GMAIL_APP_PASSWORD,
+  },
+})
 
 async function sbGet(path) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers: sbHeaders })
@@ -40,24 +50,18 @@ async function sbInsertLog(rallyId, userId, emailType) {
 }
 
 async function sendEmail(to, subject, html) {
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${RESEND_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: FROM_EMAIL,
-      to: [to],
+  try {
+    await transporter.sendMail({
+      from: `On-The-Spot <${GMAIL_USER}>`,
+      to,
       subject,
       html,
-    }),
-  })
-  if (!res.ok) {
-    console.error(`Invio Resend fallito verso ${to} (${res.status}): ${await res.text()}`)
+    })
+    return true
+  } catch (err) {
+    console.error(`Invio Gmail fallito verso ${to}:`, err.message)
     return false
   }
-  return true
 }
 
 async function main() {
