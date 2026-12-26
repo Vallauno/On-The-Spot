@@ -36,12 +36,14 @@ function getRallyPhase(rally) {
 }
 
 function buildEwrcLink(rally, phase) {
-  const raw = rally?.external_url || rally?.ewrc_url || rally?.url || ''
-  if (!raw) return null
-  const base = raw.replace(/\/+$/, '').replace(/\/(final-results|stage-times|results)$/i, '')
-  if (phase === 'completed') return `${base}/final-results`
-  if (phase === 'live') return `${base}/stage-times`
-  return base
+  if (!rally) return null
+  if (phase === 'completed') {
+    return rally.ewrc_results_url || rally.source_url || null
+  }
+  if (phase === 'live') {
+    return rally.ewrc_stages_url || rally.source_url || null
+  }
+  return rally.source_url || rally.ewrc_entry_url || rally.ewrc_itinerary_url || null
 }
 
 function formatRallyDate(dateStr) {
