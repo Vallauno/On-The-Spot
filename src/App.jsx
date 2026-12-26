@@ -580,4 +580,120 @@ export default function App() {
 
           {loadingInit || loadingRallies ? (
             <p className="muted">Caricamento calendario...</p>
-          ) : rallies.length === 0 ?
+          ) : rallies.length === 0 ? (
+            <p className="muted">Nessun rally disponibile per questo campionato.</p>
+          ) : (
+            <div className="rally-list">
+              {rallies.map((rally) => {
+                const phase = getRallyPhase(rally)
+                const isSelected = rally.id === selectedRallyId
+                const ewrcUrl = buildEwrcLink(rally, phase)
+
+                const badgeText =
+                  phase === 'completed'
+                    ? 'Concluso'
+                    : phase === 'live'
+                      ? 'In corso'
+                      : 'In programma'
+
+                const actionText =
+                  phase === 'completed'
+                    ? 'Risultati eWRC'
+                    : phase === 'live'
+                      ? 'Tempi PS'
+                      : 'Scheda eWRC'
+
+                return (
+                  <div
+                    key={rally.id}
+                    className={`rally-row ${isSelected ? 'is-selected' : ''}`}
+                    onClick={() => setSelectedRallyId(rally.id)}
+                  >
+                    <div className="rally-main">
+                      <div className="rally-top">
+                        {ewrcUrl ? (
+                          <a
+                            href={ewrcUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="rally-link"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {rally.name}
+                          </a>
+                        ) : (
+                          <span className="rally-link">{rally.name}</span>
+                        )}
+                        <span className={`badge badge-${phase}`}>{badgeText}</span>
+                      </div>
+                      <div className="rally-sub">
+                        Chiusura formazioni: {formatDateTime(rally.lock_at)}
+                      </div>
+                    </div>
+
+                    <div className="rally-actions">
+                      {ewrcUrl && (
+                        <a
+                          href={ewrcUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn btn-sm btn-ghost"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {actionText}
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${isSelected ? 'btn-primary' : 'btn-outline'}`}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setSelectedRallyId(rally.id)
+                        }}
+                      >
+                        {isSelected ? 'Selezionato' : 'Seleziona'}
+                      </button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </section>
+
+        <AdSlot slotId="mid-banner" style={{ marginBottom: 16 }} />
+
+        {/* Lineup Form */}
+        {selectedRally && (
+          <section className="card" style={{ marginBottom: 16 }}>
+            <LineupForm
+              rally={selectedRally}
+              championship={selectedChamp}
+              userId={userId}
+              phase={getRallyPhase(selectedRally)}
+              onSaved={() => {
+                setInfoMsg('Formazione salvata.')
+                setLeaderboardRefreshKey((k) => k + 1)
+              }}
+            />
+          </section>
+        )}
+
+        {/* Leaderboard */}
+        {selectedChamp && (
+          <section className="card" style={{ marginBottom: 16 }}>
+            <Leaderboard
+              championshipId={selectedChamp.id}
+              rallyId={selectedRally?.id || null}
+              refreshKey={leaderboardRefreshKey}
+            />
+          </section>
+        )}
+
+        <AdSlot slotId="bottom-banner" />
+      </main>
+
+      {showRules && <RulesModal onClose={() => setShowRules(false)} />}
+    </div>
+  )
+}
