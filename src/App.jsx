@@ -615,4 +615,197 @@ export default function App() {
               {authMode === 'reset' && (
                 <input
                   type="password"
-                  className
+                  className="input"
+                  placeholder="Nuova password (min. 6 caratteri)"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                  minLength={6}
+                />
+              )}
+
+              <button type="submit" disabled={authBusy} className="btn btn-accent">
+                {authBusy
+                  ? 'Attendere...'
+                  : authMode === 'signup'
+                    ? 'Crea account'
+                    : authMode === 'forgot'
+                      ? 'Invia link di recupero'
+                      : authMode === 'reset'
+                        ? 'Salva nuova password'
+                        : 'Entra'}
+              </button>
+            </form>
+
+            {authMode === 'login' && (
+              <button
+                type="button"
+                className="auth-link"
+                onClick={() => {
+                  setAuthMode('forgot')
+                  setAuthNotice(null)
+                }}
+              >
+                Password dimenticata?
+              </button>
+            )}
+
+            {authMode === 'forgot' && (
+              <button
+                type="button"
+                className="auth-link"
+                style={{ color: '#4b5563' }}
+                onClick={() => {
+                  setAuthMode('login')
+                  setAuthNotice(null)
+                }}
+              >
+                ← Torna al login
+              </button>
+            )}
+          </section>
+        )}
+
+        <nav className="champ-nav">
+          {championships.map((c) => {
+            const isActive = c.id === selectedChampId
+            const key = getChampKey(c)
+            return (
+              <button
+                key={c.id}
+                onClick={() => setSelectedChampId(c.id)}
+                className={`champ-tab ${isActive ? 'active' : ''}`}
+                style={{ '--tab-color': CHAMP_COLORS[key] }}
+              >
+                {c.name}
+              </button>
+            )
+          })}
+        </nav>
+
+        <section className="card card-champ">
+          {selectedChampionship ? (
+            <>
+              <h2 className="card-title">
+                {selectedChampionship.name} — Stagione {selectedChampionship.season_year}
+              </h2>
+
+              <div className="champ-meta">
+                <span className="meta-pill">
+                  Scarti fine stagione: {selectedChampionship.drop_worst_count}
+                </span>
+                <span className="meta-pill">
+                  Gare disputate: {completedCount}/{rallies.length}
+                </span>
+                {activeRally?.lock_at && (
+                  <span className="meta-pill">
+                    Prossimo lock: {new Date(activeRally.lock_at).toLocaleString('it-IT', {
+                      day: '2-digit',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                )}
+              </div>
+
+              <h3 style={{ margin: '0 0 10px', fontSize: 15 }}>Calendario rally</h3>
+              {loadingRallies ? (
+                <p className="card-subtitle" style={{ marginBottom: 0 }}>
+                  Caricamento rally...
+                </p>
+              ) : rallies.length === 0 ? (
+                <p className="card-subtitle" style={{ marginBottom: 0 }}>
+                  Nessun rally ancora inserito per questo campionato.
+                </p>
+              ) : (
+                <ul className="rally-list">
+                  {rallies.map((r) => {
+                    const phase = getRallyPhase(r)
+                    const ewrcUrl = buildEwrcLink(r, phase)
+                    const title = r.name || r.title || `Rally #${r.id}`
+                    const badgeLabel =
+                      phase === 'completed'
+                        ? 'Concluso'
+                        : phase === 'live'
+                          ? 'In corso'
+                          : 'In programma'
+                    const badgeClass =
+                      phase === 'completed'
+                        ? 'badge-done'
+                        : phase === 'live'
+                          ? 'badge-live'
+                          : 'badge-upcoming'
+                    const actionLabel =
+                      phase === 'completed'
+                        ? 'Risultati ↗'
+                        : phase === 'live'
+                          ? 'Prove speciali ↗'
+                          : 'Dettagli ↗'
+
+                    return (
+                      <li key={r.id} className={`rally-item is-${phase}`}>
+                        <div className="rally-info">
+                          {ewrcUrl ? (
+                            <a
+                              href={ewrcUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="rally-link"
+                            >
+                              {title}
+                            </a>
+                          ) : (
+                            <span className="rally-link">{title}</span>
+                          )}
+                          <span className="rally-date">{formatRallyDate(r.rally_date)}</span>
+                        </div>
+
+                        <div className="rally-meta-right">
+                          {ewrcUrl && (
+                            <a
+                              href={ewrcUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="rally-ext-hint"
+                            >
+                              {actionLabel}
+                            </a>
+                          )}
+                          <span className={`badge ${badgeClass}`}>{badgeLabel}</span>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </>
+          ) : (
+            <p className="card-subtitle" style={{ marginBottom: 0 }}>
+              Caricamento campionati...
+            </p>
+          )}
+        </section>
+
+        {session && activeRally && (
+          <LineupForm rally={activeRally} user={session.user} />
+        )}
+
+        {championships.length > 0 && (
+          <Leaderboard
+            key={refreshKey}
+            championships={championships}
+            currentUserId={session?.user?.id}
+          />
+        )}
+
+        {profile?.is_admin && championships.length > 0 && (
+          <AdminPanel
+            championships={championships}
+            onImported={() => setRefreshKey((k) => k + 1)}
+          />
+        )}
+      </main>
+    </div>
+  )
+}
