@@ -18,10 +18,14 @@ jobs:
         with:
           node-version: '24'
 
+      - name: Install nodemailer
+        run: npm install --no-save nodemailer
+
       - name: Run reminder script
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           SITE_URL: ${{ secrets.SITE_URL }}
         run: node src/send-reminders.mjs
