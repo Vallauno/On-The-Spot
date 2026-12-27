@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
+import { supabase } from './supabaseClient'import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabaseClient'
 import LineupForm from './LineupForm'
 import AdminPanel from './AdminPanel'
 import Leaderboard from './Leaderboard'
+import RulesPanel from './RulesPanel'
+import NewsSection from './NewsSection'
 
 const ENABLE_ADS = false
 
@@ -44,6 +47,11 @@ function buildEwrcLink(rally, phase) {
     return rally.ewrc_stages_url || rally.source_url || null
   }
   return rally.source_url || rally.ewrc_entry_url || rally.ewrc_itinerary_url || null
+}
+
+function buildGoogleNewsLink(champName, rallyTitle) {
+  const q = rallyTitle ? `${rallyTitle} ${champName || 'rally'} rally` : `${champName || 'rally'} news`
+  return `https://news.google.com/search?q=${encodeURIComponent(q)}&hl=it&gl=IT&ceid=IT:it`
 }
 
 function formatRallyDate(dateStr) {
@@ -102,6 +110,7 @@ export default function App() {
 
   const [showPrefs, setShowPrefs] = useState(false)
   const [prefBusy, setPrefBusy] = useState(false)
+  const [showRules, setShowRules] = useState(false)
 
   const [statusMsg, setStatusMsg] = useState(null)
   const [error, setError] = useState(null)
@@ -286,7 +295,7 @@ export default function App() {
         } else {
           setAuthNotice({
             type: 'success',
-            text: 'Registrazione inviata: controlla la tua email per confermare l’account.',
+            text: 'Registrazione inviata: controlla la tua email (anche Spam) per confermare l’account.',
           })
         }
       } else if (authMode === 'forgot') {
@@ -407,58 +416,68 @@ export default function App() {
             <p className="brand-sub">Fantarally • WRC • ERC • CIAR</p>
           </div>
 
-          {session ? (
-            <div className="header-user">
-              {!editingAlias ? (
-                <>
-                  <span>
-                    Ciao, <strong>{profile?.alias || session.user.email}</strong>
-                    {profile?.is_admin ? ' (Admin)' : ''}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-ghost-light"
-                    onClick={() => {
-                      setNewAlias(profile?.alias || '')
-                      setEditingAlias(true)
-                    }}
-                  >
-                    Alias
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost-light"
-                    onClick={() => setShowPrefs((prev) => !prev)}
-                  >
-                    Email
-                  </button>
-                </>
-              ) : (
-                <form onSubmit={handleSaveAlias} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <input
-                    type="text"
-                    className="input"
-                    value={newAlias}
-                    onChange={(e) => setNewAlias(e.target.value)}
-                    placeholder="Nuovo alias"
-                    required
-                    style={{ width: 140, padding: '6px 8px' }}
-                  />
-                  <button type="submit" disabled={aliasBusy} className="btn btn-accent btn-sm">
-                    {aliasBusy ? '...' : 'Salva'}
-                  </button>
-                  <button type="button" onClick={() => setEditingAlias(false)} className="btn btn-ghost-light">
-                    Annulla
-                  </button>
-                </form>
-              )}
-              <button onClick={handleLogout} className="btn btn-ghost-light">
-                Esci
-              </button>
-            </div>
-          ) : (
-            <span className="header-status-guest">Non connesso</span>
-          )}
+          <div className="header-user">
+            <button
+              type="button"
+              className="btn btn-ghost-light"
+              onClick={() => setShowRules(true)}
+            >
+              Regolamento
+            </button>
+
+            {session ? (
+              <>
+                {!editingAlias ? (
+                  <>
+                    <span>
+                      Ciao, <strong>{profile?.alias || session.user.email}</strong>
+                      {profile?.is_admin ? ' (Admin)' : ''}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-ghost-light"
+                      onClick={() => {
+                        setNewAlias(profile?.alias || '')
+                        setEditingAlias(true)
+                      }}
+                    >
+                      Alias
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost-light"
+                      onClick={() => setShowPrefs((prev) => !prev)}
+                    >
+                      Email
+                    </button>
+                  </>
+                ) : (
+                  <form onSubmit={handleSaveAlias} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <input
+                      type="text"
+                      className="input"
+                      value={newAlias}
+                      onChange={(e) => setNewAlias(e.target.value)}
+                      placeholder="Nuovo alias"
+                      required
+                      style={{ width: 140, padding: '6px 8px' }}
+                    />
+                    <button type="submit" disabled={aliasBusy} className="btn btn-accent btn-sm">
+                      {aliasBusy ? '...' : 'Salva'}
+                    </button>
+                    <button type="button" onClick={() => setEditingAlias(false)} className="btn btn-ghost-light">
+                      Annulla
+                    </button>
+                  </form>
+                )}
+                <button onClick={handleLogout} className="btn btn-ghost-light">
+                  Esci
+                </button>
+              </>
+            ) : (
+              <span className="header-status-guest">Non connesso</span>
+            )}
+          </div>
         </div>
       </header>
 
@@ -724,6 +743,7 @@ export default function App() {
                     const phase = getRallyPhase(r)
                     const ewrcUrl = buildEwrcLink(r, phase)
                     const title = r.name || r.title || `Rally #${r.id}`
+                    const newsUrl = buildGoogleNewsLink(selectedChampionship.name, title)
                     const badgeLabel =
                       phase === 'completed'
                         ? 'Concluso'
@@ -762,6 +782,14 @@ export default function App() {
                         </div>
 
                         <div className="rally-meta-right">
+                          <a
+                            href={newsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="rally-ext-hint"
+                          >
+                            News ↗
+                          </a>
                           {ewrcUrl && (
                             <a
                               href={ewrcUrl}
@@ -791,6 +819,8 @@ export default function App() {
           <LineupForm rally={activeRally} user={session.user} />
         )}
 
+        <NewsSection championship={selectedChampionship} rally={activeRally} />
+
         {championships.length > 0 && (
           <Leaderboard
             key={refreshKey}
@@ -806,6 +836,14 @@ export default function App() {
           />
         )}
       </main>
+
+      {showRules && (
+        <RulesPanel
+          onClose={() => setShowRules(false)}
+          championships={championships}
+          isLoggedIn={Boolean(session)}
+        />
+      )}
     </div>
   )
 }
