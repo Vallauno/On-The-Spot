@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { supabase } from './supabaseClient'import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabaseClient'
 import LineupForm from './LineupForm'
 import AdminPanel from './AdminPanel'
