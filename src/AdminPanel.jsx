@@ -44,7 +44,7 @@ export default function AdminPanel({ championships, onImported }) {
     const { data, error } = await supabase
       .from('rallies')
       .select(
-        'id, name, rally_date, lock_at, status, ewrc_itinerary_url, ewrc_entry_url, ewrc_results_url, ewrc_stages_url'
+        'id, name, rally_date, season_year, lock_at, status, ewrc_itinerary_url, ewrc_entry_url, ewrc_results_url, ewrc_stages_url'
       )
       .eq('championship_id', champId)
       .order('rally_date', { ascending: true, nullsFirst: false })
@@ -91,6 +91,7 @@ export default function AdminPanel({ championships, onImported }) {
     }
 
     const seasonUrl = parsed.source_url || null
+    const champYear = championships.find((c) => c.id === championshipId)?.season_year
     let count = 0
 
     for (const r of list) {
@@ -100,6 +101,14 @@ export default function AdminPanel({ championships, onImported }) {
       const isoStart = r.start_date
         ? `${r.start_date}T08:00:00Z`
         : new Date().toISOString()
+
+      const seasonYear = Number(
+        r.season_year ||
+          parsed.season_year ||
+          (r.start_date ? String(r.start_date).slice(0, 4) : null) ||
+          champYear ||
+          new Date().getFullYear()
+      )
 
       const itineraryUrl =
         r.ewrc_itinerary_url ||
@@ -119,6 +128,7 @@ export default function AdminPanel({ championships, onImported }) {
           .from('rallies')
           .update({
             rally_date: r.start_date || null,
+            season_year: Number.isNaN(seasonYear) ? null : seasonYear,
             ewrc_season_url: seasonUrl,
             ewrc_itinerary_url: itineraryUrl,
             ewrc_entry_url: r.ewrc_entry_url || null,
@@ -134,6 +144,7 @@ export default function AdminPanel({ championships, onImported }) {
           start_at: isoStart,
           lock_at: isoStart,
           rally_date: r.start_date || null,
+          season_year: Number.isNaN(seasonYear) ? null : seasonYear,
           status: 'upcoming',
           source_url: r.ewrc_results_url || seasonUrl,
           ewrc_season_url: seasonUrl,
@@ -148,7 +159,7 @@ export default function AdminPanel({ championships, onImported }) {
     }
 
     await loadRalliesForChamp(championshipId)
-    setMsg(`Stagione aggiornata: ${count} rally salvati con date e link eWRC.`)
+    setMsg(`Stagione aggiornata: ${count} rally salvati con date, anno e link eWRC.`)
   }
 
   async function importItinerary() {
